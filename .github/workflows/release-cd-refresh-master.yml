@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   refresh:
-    uses: nolte/gh-plumbing/.github/workflows/reusable-release-cd-refresh-master.yml@v2.0.0
+    uses: nolte/gh-plumbing/.github/workflows/reusable-release-cd-refresh-master.yml@v3.0.0
     with:
       target_branch: main
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
