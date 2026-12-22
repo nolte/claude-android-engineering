@@ -8,4 +8,6 @@ permissions:
 
 jobs:
   publish:
-    uses: nolte/gh-plumbing/.github/workflows/reusable-release-publish.yml@v2.0.0
+    uses: nolte/gh-plumbing/.github/workflows/reusable-release-publish.yml@v3.0.0
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}

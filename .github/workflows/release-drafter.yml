@@ -10,4 +10,6 @@ permissions:
 
 jobs:
   draft:
-    uses: nolte/gh-plumbing/.github/workflows/reusable-release-drafter.yml@v2.0.0
+    uses: nolte/gh-plumbing/.github/workflows/reusable-release-drafter.yml@v3.0.0
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
