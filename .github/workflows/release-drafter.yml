@@ -3,6 +3,10 @@ name: Release Drafter
 on:
   push:
     branches: [develop]
+  # A merge made by the automerge workflow under GITHUB_TOKEN fires no `push`
+  # run (GitHub's recursion guard), so the draft is not refreshed for it. The
+  # manual trigger lets the draft be brought up to date for such a merge.
+  workflow_dispatch: {}
 
 permissions:
   contents: write
