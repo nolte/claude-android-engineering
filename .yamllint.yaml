@@ -1,0 +1,10 @@
+extends: default
+rules:
+  line-length:
+    max: 140
+  truthy:
+    check-keys: false
+  document-start: disable
+  # Renovate writes digest pins as "<sha> # vX.Y.Z" with a single space.
+  comments:
+    min-spaces-from-content: 1
