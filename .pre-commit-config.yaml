@@ -15,4 +15,4 @@ repos:
     rev: v1.38.0
     hooks:
       - id: yamllint
-        args: [--strict, -d, "{extends: default, rules: {line-length: {max: 140}, truthy: {check-keys: false}, document-start: disable}}"]
+        args: [--strict]
