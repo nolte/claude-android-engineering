@@ -3,9 +3,9 @@
 Kotlin shapes for the data layer, sync, delivery path, state holder, and tests of a flat,
 server-authoritative client. Templates, not law: `spec/android/app-architecture/`,
 `spec/android/backend-contract/`, `spec/android/notifications-alerting/` §E,
-`spec/android/security/` §D, `spec/android/test-automation/` §B, and
-`spec/android/project-structure/` remain authoritative, and package names, module layout, and DI
-wiring follow the target project. Where a template fixes a value the specs leave open (the
+`spec/android/permissions/` §F, `spec/android/security/` §D, `spec/android/test-automation/` §B,
+and `spec/android/project-structure/` remain authoritative, and package names, module layout, and
+DI wiring follow the target project. Where a template fixes a value the specs leave open (the
 `ExistingWorkPolicy`, the staleness window, the clock type, the HTTP-status mapping) the
 surrounding note says so and names it a **recorded default** to be written into the feature
 record — or a proposed spec extension (REQ-6).
@@ -19,6 +19,7 @@ record — or a proposed spec extension (REQ-6).
 5. [Delivery path — push reception and scheduled work](#5-delivery-path--push-reception-and-scheduled-work)
 6. [ViewModel and screen state](#6-viewmodel-and-screen-state)
 7. [Fakes and test rules](#7-fakes-and-test-rules)
+8. [Backend at a local-network address](#8-backend-at-a-local-network-address)
 
 ## 1. The closed failure type
 
@@ -589,3 +590,113 @@ class ObservationsViewModelTest {                       // JUnit 4; JUnit 5 is n
   the logic is in the wrong layer.
 - `AppMessagingService`, `ReminderReceiver`, and the worker shells (§4, §5) have no unit tests;
   the repository call they delegate to is what the fakes exercise.
+
+## 8. Backend at a local-network address
+
+Only for a backend whose access depends on `ACCESS_LOCAL_NETWORK`: reached at a local-network
+address, in an app targeting API 37 or higher, and not through the system picker. Everything else
+keeps the templates above unchanged; an app targeting 36 or lower must not gate on the permission.
+
+A blocked connection typically ends in a timeout, so §2's mapper would report `Timeout` (or
+`Offline`) and §4's worker would retry something no backoff can fix. The missing permission is
+therefore a precondition, checked before the request and reported *beside* `CallResult`, whose
+eight cases stay closed (`spec/android/backend-contract/` §B, `spec/android/permissions/` §F).
+
+```kotlin
+fun interface LocalNetworkAccess { fun isMissing(): Boolean }
+
+class AndroidLocalNetworkAccess @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : LocalNetworkAccess {
+    // The guard is load-bearing: an older platform doesn't know the permission and answers
+    // "denied", which would switch the feature off on every such device.
+    override fun isMissing(): Boolean = Build.VERSION.SDK_INT >= 37 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+        PackageManager.PERMISSION_GRANTED
+}
+
+sealed interface LanCall<out T> {
+    /** Nothing was sent. Not a `CallResult.Failure`: the call never happened. */
+    data object PermissionMissing : LanCall<Nothing>
+    data class Sent<T>(val result: CallResult<T>) : LanCall<T>
+}
+
+suspend fun <T> lanCall(access: LocalNetworkAccess, call: suspend () -> CallResult<T>): LanCall<T> =
+    if (access.isMissing()) LanCall.PermissionMissing else LanCall.Sent(call())
+```
+
+The remote data source wraps **each** request, so no caller can skip the check:
+
+```kotlin
+override suspend fun fetchObservations(since: String?): LanCall<ObservationPage> =
+    lanCall(localNetwork) { apiCall("observations") { api.observations(since) } }
+```
+
+`send(write)` in §4's drain is wrapped the same way. `refresh()` and `drainPendingWrites()` then
+return `LanCall<Unit>` and pass `PermissionMissing` up at once, without trying the next row.
+
+```kotlin
+// ViewModel: the banner's action starts the permission flow, not a retry.
+fun onRefresh() {
+    viewModelScope.launch {
+        banner.value = when (val call = repository.refresh()) {
+            LanCall.PermissionMissing -> Banner.LocalNetworkPermission
+            is LanCall.Sent -> when (val result = call.result) {
+                is CallResult.Success -> null
+                is CallResult.Failure -> result.toBanner()
+            }
+        }
+    }
+}
+
+// Worker: §4's doWork() keeps its attempt and deadline check, then returns this. A plain
+// function, because the worker shell itself is not unit-tested.
+suspend fun drainOverLan(repository: ObservationRepository): ListenableWorker.Result =
+    when (val call = repository.drainPendingWrites()) {
+        LanCall.PermissionMissing -> {
+            repository.setLocalNetworkPermissionMissing(true)     // the rows stay pending
+            // Never retry(): no backoff grants a permission. Not failure() either: it would
+            // also fail a sync appended to this unique work after the grant.
+            ListenableWorker.Result.success()
+        }
+        is LanCall.Sent -> call.result.toWorkResult(repository)   // §4's `when (outcome)`, extracted
+    }
+
+// On every return to the foreground (§5) and from the permission result: a grant given in
+// system settings has no callback.
+suspend fun resumeLanSync(
+    context: Context, repository: ObservationRepository, localNetwork: LocalNetworkAccess,
+) {
+    if (localNetwork.isMissing()) return
+    repository.setLocalNetworkPermissionMissing(false)
+    enqueueSync(context)
+}
+```
+
+- **The stored state pauses §4's `DEADLINE`**: while it is set, `oldestPendingWriteAge()` returns
+  zero, and clearing it restarts the age. Otherwise a late grant reports the rows as
+  `RetryExhausted` although nothing was ever sent.
+- A worker that calls `refresh()` (§5, or a polled row) branches the same way. Periodic work needs
+  no new enqueue: after `success()` it checks again at its next interval.
+
+The test runs the real data source and repository over a fake API, so it covers the whole path:
+
+```kotlin
+@Test
+fun `missing local network permission sends nothing, retries nothing, keeps the write`() = runTest {
+    val api = FakeObservationApi()                        // counts every request
+    val local = FakeObservationLocalDataSource(pending = listOf(pendingWrite("1")))
+    val repository = DefaultObservationRepository(
+        local = local,
+        remote = LanObservationRemoteDataSource(api, localNetwork = { true }),   // missing
+        clock = FakeClock(),
+        io = StandardTestDispatcher(testScheduler),
+    )
+
+    val result = drainOverLan(repository)
+
+    assertEquals(0, api.requestCount)
+    assertEquals(ListenableWorker.Result.success(), result)          // not retry()
+    assertEquals(listOf("1"), local.pendingWrites().map { it.id })   // still queued
+}
+```

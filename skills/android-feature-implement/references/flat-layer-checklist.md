@@ -131,6 +131,9 @@ Map every call outcome to exactly one case; handle all eight per feature.
 | 7 | server fault | retry if idempotent; never blame the user |
 | 8 | contract mismatch | surface as a contract defect; log endpoint + field, never the payload |
 
+A missing `ACCESS_LOCAL_NETWORK` is not a ninth case but a precondition, reported as its own state
+beside the eight (last item below).
+
 The boundaries the table leaves adjacent, resolved per `spec/android/backend-contract/` §B:
 
 - **Cancellation is not an outcome.** Rethrow `CancellationException`; never map it into a failure case.
@@ -152,6 +155,12 @@ The boundaries the table leaves adjacent, resolved per `spec/android/backend-con
 - [ ] Contract pagination used (cursor preferred); conditional-request validators sent where
       available, and `304` handled as success without a body (a `304 -> Success(NotModified)`
       branch before the `isSuccessful` check — Retrofit raises `HttpException` for it)
+- [ ] Only where a local-network backend depends on `ACCESS_LOCAL_NETWORK` (app targeting 37+, no
+      system picker): the permission is checked immediately before every request, workers included,
+      behind `Build.VERSION.SDK_INT >= 37`. If it is missing, no request is sent and it never
+      appears as offline or timeout; the screen offers the permission flow; a worker records the
+      state and ends without `Result.retry()`, queued writes stay pending, and one-off work is
+      enqueued again on the next foreground that finds it granted (`references/layer-templates.md` §8)
 
 ## 6. Backend-requirement triggers
 
@@ -179,6 +188,9 @@ agree the interim path, and do **not** implement a silent workaround:
 - [ ] The recovery action on each error state
 - [ ] Time and dispatchers injected — no test sleeps
 - [ ] A fake per remote data source that can produce each failure case
+- [ ] Same local-network case as in §5: a test proves that the missing permission sends no request,
+      requests no backoff retry, and leaves a queued write pending
+      (`spec/android/backend-contract/` §G)
 - [ ] Where the feature takes input: a field-identified rejection lands on its field with the
       entered values preserved, and the restoration path is asserted at both levels
       (`spec/android/user-input-validation/` §H)
@@ -271,7 +283,8 @@ Owned by this skill as data-layer work (`spec/android/notifications-alerting/` �
 ledger row.
 
 - [ ] Every ledger row with a channel records exactly one delivery path — **local**,
-      **scheduled**, or **pushed**; a `none` row records `none` and skips the rest
+      **scheduled**, or **pushed**; a `none` row records `none` and skips the rest. A row fed by
+      periodic polling is recorded as `scheduled (polled)` with its traits (§E)
 - [ ] *Scheduled* work runs in WorkManager wherever it is deferrable; `AlarmManager` only where
       the **time itself** is the user-visible point (a reminder the user set), and its exact-alarm
       permission went to `android-permissions-derive`
@@ -294,8 +307,10 @@ ledger row.
       resolve check (`spec/android/security/` §D)
 - [ ] Every component added for delivery declares `android:exported` explicitly, `false` unless
       the platform requires otherwise; a receiver that must be exported is permission-protected
-- [ ] Doze / app-standby deferral of the pushed or scheduled row was exercised (`adb shell dumpsys
-      deviceidle force-idle`) — the SHOULD of §E, reported when skipped
+- [ ] Doze / app-standby deferral of the pushed or scheduled row was exercised, and for a
+      scheduled row on WorkManager also a maintenance window — the MUST of §H, reported when it
+      can't be run. Commands:
+      `skills/android-notification-derive/references/ledger-and-verification.md` § Delivery states
 - [ ] Notification text is composed on the device from an event key plus parameters; a
       server-rendered string, where unavoidable, is recorded on the row with its language
 

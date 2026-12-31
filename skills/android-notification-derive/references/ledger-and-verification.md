@@ -33,7 +33,7 @@ there is nothing to hook a test to.
 | `Channel` | channel ID, user-visible name, and importance (or `none` for a no-channel outcome) |
 | `Category` | the `setCategory()` constant |
 | `Visibility` | lock-screen visibility — `PUBLIC`, `PRIVATE` with a public version, or `SECRET` — and the sensitivity classification (`spec/android/security/` §A) it applied |
-| `Delivery` | `local`, `scheduled`, or `pushed`; where a server-rendered string is unavoidable, note it here with the language it was rendered in (§E) |
+| `Delivery` | `local`, `scheduled`, or `pushed`; a row fed by periodic polling is `scheduled (polled)` and states its traits below; where a server-rendered string is unavoidable, note it here with the language it was rendered in (§E) |
 | `Presence behaviour` | what happens in each of the three presence cases |
 | `Grouping` | group key plus summary behaviour (`GROUP_ALERT_*`, summary ID), or `single` where only one of this kind can be active |
 | `Update key` | the stable notification ID or tag an update of the same event re-posts under (never a fresh notification per update); `n/a` only for a no-channel outcome |
@@ -42,6 +42,19 @@ there is nothing to hook a test to.
 | `In-app path` | where the same information lives in the app, independently of the notification |
 | `Permissions` | those handed to `android-permissions-derive`, or `none` |
 | `Test hook` | the test that proves this row |
+
+A **`scheduled (polled)`** row (§E) states:
+
+- **Always: the interval is a target, not a promise.** It is the *minimum* time between runs, never
+  below 15 minutes; constraints and Doze delay or skip a run. The in-app path shows the time of the
+  last successful poll.
+- **Server in the local network: nothing arrives away from it.** The next successful poll catches
+  up on what was missed.
+- **Server in the local network: a missing `ACCESS_LOCAL_NETWORK` is silent**
+  (`spec/android/permissions/` §F). The in-app path names the missing permission.
+
+If the event matched the interrupt gate, polling can't meet its minutes-scale claim: raise the
+conflict per `spec/android/backend-contract/` §E.
 
 ### Row template
 
@@ -105,6 +118,21 @@ adb shell dumpsys deviceidle unforce
 adb shell am set-inactive <pkg> true        # app standby
 adb shell am set-inactive <pkg> false
 ```
+
+For every scheduled row on WorkManager (not `AlarmManager`), also open a maintenance window.
+Entering and leaving Doze only shows that the job is held back, not that it runs while the device stays idle:
+
+```bash
+adb shell dumpsys deviceidle force-idle deep
+adb shell dumpsys deviceidle step deep      # repeat until "Stepped to deep: IDLE_MAINTENANCE"
+# … assert the waiting job runs
+adb shell dumpsys deviceidle unforce
+```
+
+Bound the repeats: while an alarm clock is upcoming, the step returns the device to its active or
+inactive state instead. Check a polled row through a one-off request running the same worker,
+because a periodic job waits in the window only once its interval has elapsed. The trial (one
+Pixel 7a, Android 17) covered a one-off job only; how far apart real windows are stays untested.
 
 The assertion is **not lost, only late**: a pushed row recovers a missed message by state sync
 on next foreground, so the test drives the app to foreground and asserts the state is correct

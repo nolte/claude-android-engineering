@@ -127,6 +127,10 @@ none
 
 | Finding | Source | Outcome | Reproduction | Issue |
 |---|---|---|---|---|
+| the Doze checklist item named a SHOULD where §H says MUST; §E and §H disagreed | specialist result P4 | fixed directly | `flat-layer-checklist.md:297`, `notifications-alerting/en.md:113` vs `:146` | none |
+| provenance lines denied any first-party measurement | specialist result P4 | fixed directly | `permissions/en.md:11` vs §F [R40] | none |
+| §4's deadline would fail writes that were never sent | specialist result P4 | fixed directly in `backend-contract` §B and template §8 | `layer-templates.md` §4 `DEADLINE` check | none |
+| closed delivery value list lacked the polled variant | specialist result P5 | fixed directly | `git show f8626d5:skills/android-feature-implement/SKILL.md`, line 157 | none |
 | C1: the check would have blocked picker connections, which need no permission | readiness review @ a91f124 | fixed directly | `permissions/en.md:106` vs `:107` | none |
 | C2: fewer than three sources per platform fact | readiness review @ a91f124 | dismissed | `adb-workflows/en.md` §References: one authoritative primary source per platform fact | none |
 | W1–W8, S1–S4, I1: scope, precision, and coverage of the new rules | readiness review @ a91f124 | fixed directly | review file:line entries; `AppStateTrackerImpl.areJobsRestricted` for W7 | none |
@@ -140,3 +144,4 @@ none
 - 2026-12-31 P1, P2, P3 done with nolte-shared:spec — en/de parity checked (headings, bullets, criteria, MUST counts equal)
 - 2026-12-31 spec-readiness-reviewer — 2 Critical, 8 Warning, 4 Suggestion, 1 Info; triaged under Findings
 - 2026-12-31 P5 done by nolte-claude-dev:claude-plugin-developer — validator 0 Critical; adb commands untested (no device)
+- 2026-12-31 P4 done by nolte-claude-dev:claude-plugin-developer — §8 Kotlin type-checked and its test run against stubs, not in an Android project
