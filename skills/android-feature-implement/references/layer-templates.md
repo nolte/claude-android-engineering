@@ -687,7 +687,9 @@ val LAN_CONSTRAINTS: Constraints = Constraints.Builder()
 - **Every LAN request builder sets `LAN_CONSTRAINTS`**: `enqueueLanSync` is §4's `enqueueSync` with
   only the constraints swapped, and the write path calls it too; so do §5's one-off workers and a
   polled row's `PeriodicWorkRequestBuilder`.
-- **Limit, to raise with the user:** JobScheduler tests the constraint against the app's *default*
+- **Limits, to raise with the user:** any Wi-Fi satisfies the constraint, not only the home network.
+  On a foreign one a queued write is attempted, fails, and can end as `RetryExhausted`, so the user
+  has to send it again; avoiding that needs a check for the home network. And JobScheduler tests the constraint against the app's *default*
   network only. While mobile data is the default beside a Wi-Fi without internet, the worker doesn't
   start, and a foreground request may leave over mobile data; the writes stay pending and visible.
   Covering that means binding requests to the LAN network, which this template doesn't do. Read from

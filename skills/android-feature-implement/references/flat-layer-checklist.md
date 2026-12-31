@@ -167,6 +167,7 @@ The boundaries the table leaves adjacent, resolved per `spec/android/backend-con
       never exhausted, while a sent one's deadline keeps running without the permission
 - [ ] Same case: no LAN work (one-off, write path, polled) is constrained with
       `NetworkType.CONNECTED`, which needs validated internet; it uses §8's `LAN_CONSTRAINTS`
+      (its fallback below API 28 is allowed and recorded as a limit)
 
 ## 6. Backend-requirement triggers
 
