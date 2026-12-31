@@ -127,6 +127,9 @@ none
 
 | Finding | Source | Outcome | Reproduction | Issue |
 |---|---|---|---|---|
+| exhausted rows could be drained and sent again in the same run | both re-reviews @ fe0ae88 | fixed directly, with a test | `layer-templates.md` §8 | none |
+| comment promised an appended sync that isn't guaranteed | diff re-review @ fe0ae88 | fixed directly | `drainOverLan` | none |
+| Doze scripts could pass without entering Doze | diff re-review @ fe0ae88 | fixed directly | `DeviceIdleController` force-idle branch | none |
 | BLOCKING: the worker checked deadline and attempts before the permission | diff review @ b26cc1e | fixed directly | `layer-templates.md` §4 `doWork()` vs `backend-contract/en.md:61` | none |
 | the deadline pause could extend retries of writes already sent, or restart on every foreground | diff review and security review @ b26cc1e | fixed directly: the deadline starts with the first send | `layer-templates.md:671-678` | none |
 | stale permission flag; one-off refresh workers not re-enqueued | diff review @ b26cc1e | fixed directly | `layer-templates.md:655-679` | none |

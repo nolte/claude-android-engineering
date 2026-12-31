@@ -122,7 +122,9 @@ only when that shell closes.
 set -euo pipefail
 pkg="$1"
 trap 'adb shell dumpsys deviceidle unforce || true; adb shell am set-inactive "$pkg" false || true' EXIT
-adb shell dumpsys deviceidle force-idle     # enter Doze
+adb shell dumpsys deviceidle force-idle deep  # enter Doze
+deep="$(adb shell dumpsys deviceidle get deep | tr -d '\r')"
+[ "$deep" = IDLE ] || { echo "not in deep Doze: $deep" >&2; exit 1; }
 # … trigger the event
 adb shell dumpsys deviceidle unforce
 # … assert the notification is late at most, not lost
@@ -141,6 +143,8 @@ device stays idle:
 set -euo pipefail
 trap 'adb shell dumpsys deviceidle unforce || true' EXIT
 adb shell dumpsys deviceidle force-idle deep
+deep="$(adb shell dumpsys deviceidle get deep | tr -d '\r')"
+[ "$deep" = IDLE ] || { echo "not in deep Doze: $deep" >&2; exit 1; }
 # … enqueue the work; assert it is held back
 state=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -154,11 +158,13 @@ esac
 # … assert the waiting job runs
 ```
 
-The bound of ten is needed because, while an alarm clock is upcoming, the step returns the device
-to its active or inactive state instead. Check a polled row through a one-off request running the
-same worker, because a periodic job waits in the window only once its interval has elapsed. The
-trial (one Pixel 7a, Android 17) covered a one-off job only; how far apart real windows are stays
-untested.
+Both scripts check the state because `force-idle` only prints "Unable to go deep idle" when it
+fails, and the assertions could then pass without Doze. The bound of ten is needed because, while
+an alarm clock is upcoming, the step returns the device to its active or inactive state instead.
+
+Check a polled row through a one-off request running the same worker, because a periodic job waits
+in the window only once its interval has elapsed. The trial (one Pixel 7a, Android 17) covered a
+one-off job only; how far apart real windows are stays untested.
 
 The assertion is **not lost, only late**: a pushed row recovers a missed message by state sync
 on next foreground, so the test drives the app to foreground and asserts the state is correct

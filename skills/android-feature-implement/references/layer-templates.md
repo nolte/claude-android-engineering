@@ -647,6 +647,15 @@ not from `createdAt`: waiting for the permission never exhausts a write that was
 it was sent, the deadline keeps running even while the permission is missing, because the backend
 may drop the idempotency key.
 
+It also gains `blockedBy: PendingWriteBlock? = null` (stored through a type converter), which every
+block call sets. `pendingWrites()`, the drain's query, returns **only rows where it is null**;
+otherwise the drain would send an exhausted write again after its deadline, a possible duplicate.
+The UI's `pendingWritesStream()` still shows blocked rows. Only an explicit user action sends one
+again: it clears `blockedBy` and `firstAttemptAt`, so the write gets a new deadline. For a write
+blocked as `RetryExhausted` the UI first says that it may already have arrived, because the backend
+may no longer recognise its idempotency key. A rejection or a contract defect blocks only the row
+that failed, so pass its id to the block call; the other rows are still sent.
+
 ```kotlin
 // ViewModel: the banner's action starts the permission flow, not a retry.
 fun onRefresh() {
@@ -674,7 +683,9 @@ suspend fun drainOverLan(
     val attemptsUsedUp = runAttemptCount >= MAX_ATTEMPTS
     // RetryExhausted, only for rows whose firstAttemptAt is set and at least this old.
     repository.blockSentWrites(minAge = if (attemptsUsedUp) Duration.ZERO else DEADLINE)
-    // Not failure(): an appended sync still sends the unsent rows, with a fresh attempt count.
+    // Not failure(): it would fail an appended sync, which can send the unsent rows with a fresh
+    // attempt count. Without one they wait, pending and visible, for the next enqueue (the next
+    // write or return to the foreground).
     if (attemptsUsedUp) return ListenableWorker.Result.success()
 
     return when (val call = repository.drainPendingWrites()) {
@@ -712,16 +723,15 @@ suspend fun resumeLanSync(
 - **TLS with server validation applies to a LAN backend too** (`spec/android/security/` §C),
   because the same private address can be a stranger's device in another network.
 
-The tests run the real repository over fakes. Both use a write that is overdue by `createdAt` but
-was never sent:
+The tests run the real repository over fakes; the fake local source filters blocked rows like the
+real query. The default write is overdue by `createdAt` but was never sent:
 
 ```kotlin
 class LanDrainTest {
     private val clock = FakeClock()
     private val remote = FakeObservationRemoteDataSource()        // counts every request
-    private val local = FakeObservationLocalDataSource(
-        pending = listOf(pendingWrite("1", createdAt = clock.now() - DEADLINE * 2)),
-    )
+    private val longAgo = clock.now() - DEADLINE * 2
+    private var local = FakeObservationLocalDataSource(listOf(pendingWrite("1", createdAt = longAgo)))
 
     private fun TestScope.repository(access: LocalNetworkAccess) = DefaultObservationRepository(
         local, remote, clock, io = StandardTestDispatcher(testScheduler), localNetwork = access,
@@ -747,6 +757,19 @@ class LanDrainTest {
 
         assertEquals(1, remote.requestCount)
         assertFalse(local.localNetworkPermissionMissing)
+    }
+
+    @Test
+    fun `an overdue write that was sent before is blocked, not sent again`() = runTest {
+        local = FakeObservationLocalDataSource(
+            listOf(pendingWrite("1", createdAt = longAgo, firstAttemptAt = longAgo)),
+        )
+        val granted = LocalNetworkAccess { false }
+
+        drainOverLan(repository(granted), granted, runAttemptCount = 0)
+
+        assertEquals(0, remote.requestCount)
+        assertEquals(PendingWriteBlock.RetryExhausted, local.row("1").blockedBy)   // still visible
     }
 }
 ```
