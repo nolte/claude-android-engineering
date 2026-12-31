@@ -127,6 +127,7 @@ none
 
 | Finding | Source | Outcome | Reproduction | Issue |
 |---|---|---|---|---|
+| a rejected row held back the rest; the resend notice covered one block reason only | diff review @ 67c1b94 | fixed directly | `layer-templates.md` §8, §2 `ContractMismatch` | none |
 | exhausted rows could be drained and sent again in the same run | both re-reviews @ fe0ae88 | fixed directly, with a test | `layer-templates.md` §8 | none |
 | comment promised an appended sync that isn't guaranteed | diff re-review @ fe0ae88 | fixed directly | `drainOverLan` | none |
 | Doze scripts could pass without entering Doze | diff re-review @ fe0ae88 | fixed directly | `DeviceIdleController` force-idle branch | none |

@@ -650,11 +650,18 @@ may drop the idempotency key.
 It also gains `blockedBy: PendingWriteBlock? = null` (stored through a type converter), which every
 block call sets. `pendingWrites()`, the drain's query, returns **only rows where it is null**;
 otherwise the drain would send an exhausted write again after its deadline, a possible duplicate.
-The UI's `pendingWritesStream()` still shows blocked rows. Only an explicit user action sends one
-again: it clears `blockedBy` and `firstAttemptAt`, so the write gets a new deadline. For a write
-blocked as `RetryExhausted` the UI first says that it may already have arrived, because the backend
-may no longer recognise its idempotency key. A rejection or a contract defect blocks only the row
-that failed, so pass its id to the block call; the other rows are still sent.
+The UI's `pendingWritesStream()` still shows blocked rows.
+
+- **One failed row doesn't stop the others.** The drain knows `write.id`, so on `DomainRejection`,
+  `Unauthorized`, or `ContractMismatch` it blocks that row itself and goes on with the next one. It
+  returns a failure only for what concerns the whole queue: offline, timeout, server fault, or a
+  missing sign-in. §4's worker branches for the three row outcomes are then no longer needed.
+- **Sending a blocked row again** takes an explicit user action, which clears `blockedBy` and
+  `firstAttemptAt`. If `firstAttemptAt` was set, the UI first says that the write may already have
+  arrived, whatever the block reason, because the backend may no longer recognise its idempotency
+  key. Only a definite rejection (`DomainRejection`, `Unauthorized`) needs no such notice.
+- **After a sign-in** clear only `blockedBy` on the `NeedsSignIn` rows, so that the deadline of a
+  write already sent still applies.
 
 ```kotlin
 // ViewModel: the banner's action starts the permission flow, not a retry.
@@ -690,7 +697,7 @@ suspend fun drainOverLan(
 
     return when (val call = repository.drainPendingWrites()) {
         LanCall.PermissionMissing -> endWithoutPermission(repository)   // revoked during the run
-        is LanCall.Sent -> call.result.toWorkResult(repository)   // §4's `when (outcome)`, extracted
+        is LanCall.Sent -> call.result.toWorkResult(repository)   // §4's `when`, queue outcomes only
     }
 }
 
