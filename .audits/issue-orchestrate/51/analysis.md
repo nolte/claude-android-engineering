@@ -31,8 +31,9 @@ created: "2026-12-31"
 - **Asserted cause verified**:
   - Finding 1, timeout: **established**. The platform guide says "TCP Connections will typically result in a **timeout error**" and "Before attempting any local network access, applications must check if the permission has been granted" (developer.android.com/privacy-and-security/local-network-permission, read 2026-12-31). It names no Java exception class.
   - Finding 1, misclassification: **established**. `layer-templates.md` §2 maps `SocketTimeoutException` to `Timeout` and `IOException` to `Offline`; its workers answer both with `Result.retry()`.
-  - Finding 1, *denied* on versions that don't know the permission: **unestablished** here. Settled by the `ContextCompat`/`PackageManager` reference or source; P1 makes that observation.
+  - Finding 1, *denied* on versions that don't know the permission: **established** by P1: AOSP `PermissionManagerServiceImpl.checkSinglePermissionInternalLocked` returns false without a recorded grant, and `ContextCompat` special-cases only `POST_NOTIFICATIONS`.
   - Finding 1, no separate background permission: **unestablished** as a platform guarantee. The guide doesn't mention background use; the trial observed it on one device.
+  - Finding 2, "only `for bound-service` proves it": **refuted** as a general rule. The AOSP revision read (March 2025) defines `service` and has no `bound-service`; the spec matches the component `SystemJobService` instead.
   - Finding 2, wording: **established**. `runtime-diagnosis.md:55`, `SKILL.md:118`, and `adb-workflows` §D name `am kill` for state restoration only. They make no false claim; the recipe for a background start is missing.
   - Finding 3, gap: **established**. `ledger-and-verification.md:102-104` only enters and leaves Doze. The Doze guide confirms that jobs run in maintenance windows and that windows get rarer, but doesn't document `deviceidle step`; that command rests on the trial.
   - Finding 4: **established** that the WorkManager debugging guide documents `dumpsys jobscheduler` with required, satisfied, and unsatisfied constraints. The meaning of the two constraint sets rests on the trial; P2 checks AOSP.
@@ -131,3 +132,4 @@ none
 ## Dispatch log
 
 - 2026-12-31 P0 done inline — `git check-ignore -q`: 1, 1, 0 as required
+- 2026-12-31 P1, P2, P3 done with nolte-shared:spec — en/de parity checked (headings, bullets, criteria, MUST counts equal)

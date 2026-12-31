@@ -58,6 +58,7 @@ Readers: authors of this repository's Android skills who implement a feature aga
   7. **server fault** — the backend failed; retryable per §C, never blamed on the user
   8. **contract mismatch** — the response could not be parsed into the generated types, or a required field was absent
 - **MUST NOT** map coroutine cancellation into the set: cancellation is not an outcome of the call but the disappearance of its caller. A `CancellationException` **MUST** be rethrown, never caught into a failure case — swallowing it turns a navigated-away screen into a spurious error state and breaks structured concurrency
+- **MUST** treat a missing `ACCESS_LOCAL_NETWORK` as a *precondition* of a call to a backend at a local-network address, not as an outcome of it: the client checks the permission before sending, in every caller including a worker (check and API-level guard per `spec/android/permissions/` §F), and **MUST NOT** send the request without it. The missing permission is reported as its own state beside the eight cases, which stay closed, and **MUST NOT** be mapped to offline or timeout; the platform typically answers a blocked connection with a timeout [R12], so afterwards the two can't be told apart. A screen answers the state with the permission flow. A worker **MUST NOT** retry on it, because no backoff grants a permission; it records the state it saw and ends, and the work is enqueued again once the permission is granted
 - **MUST** resolve the three boundaries the eight cases leave adjacent, so a client implementer never has to guess:
   - **offline vs. timeout** — decided by the failure that actually occurred (name resolution or connection refusal versus an exceeded deadline), not by how long the user waited
   - **unauthorized vs. domain rejection** — a refusal that depends on *who* is asking is unauthorized; a refusal that depends on *what* is being asked or on the resource's state is a domain rejection. Where a backend returns the same status for both, the contract's problem `type` decides; where it distinguishes neither, §E fires — the client **MUST NOT** guess, because the two cases lead to different UI answers
@@ -131,6 +132,7 @@ Readers: authors of this repository's Android skills who implement a feature aga
 ### G. Verification
 
 - **MUST** cover all eight outcome cases of §B — the success case and the seven failures — with fakes in JVM tests before a feature is called done (`spec/android/test-automation/` §B/§C)
+- **MUST**, for a backend at a local-network address, cover the missing-permission state of §B with a test that proves no request was sent and no retry was scheduled
 - **MUST** verify that no generated type crosses the repository boundary — a grep for the generated package outside the network component is the mechanical check
 - **MUST** verify that retried writes are idempotent-safe (§C), by test where a key is used and by inspection otherwise
 - **MUST** report a raised-but-unanswered backend requirement in the run's final report rather than closing the work silently (repository REQ-6, REQ-7)
@@ -142,6 +144,7 @@ The criteria are a representative rollup of §A–§G, not a 1:1 mapping; every 
 - [ ] The wire client is generated from a committed contract document; no hand-maintained DTO duplicates a published schema, and no generated source is hand-edited
 - [ ] Generated types, HTTP statuses, and serialization annotations appear only inside the network component; the repository exposes app models
 - [ ] Every call outcome maps to one of the eight cases in §B, and every feature handles all eight, proven by fakes in JVM tests
+- [ ] For a backend at a local-network address, `ACCESS_LOCAL_NETWORK` is checked before every request, workers included; its absence is reported as its own state, sends no request, schedules no retry, and never appears as offline or timeout
 - [ ] Contract mismatch is reported as a contract defect, not swallowed; no payload, credential, or personal data is logged
 - [ ] Problem-details bodies are read via `type` and extension members; `detail` is never parsed for logic; no raw server string is a screen's primary error text
 - [ ] Timeouts are explicit; automatic retries exist only for idempotent requests or keyed writes, with jitter, a maximum attempt count, and a deadline; the bodies of non-idempotent writes are one-shot (or an interceptor rejects their re-send), with `retryOnConnectionFailure=false` at most as an addition; credential refresh is single-flight
@@ -178,3 +181,4 @@ Each question states the working default the requirements above already encode.
 - [R9] OpenAPI Generator — `enumUnknownDefaultCase` option (adds `unknown_default_open_api` to every enum; honoured by the kotlin-client `enum_class` template): <https://github.com/OpenAPITools/openapi-generator/blob/master/modules/openapi-generator/src/main/resources/kotlin-client/enum_class.mustache>
 - [R10] RFC 9110 — HTTP Semantics (§15.4.5 `304`, §15.5.5 `404`, §15.5.11 `410`, §15.5.13 `412`, §15.5.22 `426`): <https://www.rfc-editor.org/rfc/rfc9110.html>
 - [R11] OkHttp — `OkHttpClient.Builder.retryOnConnectionFailure` (default true; silent recovery from unreachable addresses, stale pooled connections, proxies) and `RequestBody.isOneShot` (retransmission cases: stale connection, 408, 401/407, 503 with `Retry-After: 0`, 421): <https://github.com/square/okhttp/blob/master/okhttp/src/commonJvmAndroid/kotlin/okhttp3/OkHttpClient.kt>
+- [R12] Local network permission — check before access, typical timeout for a blocked TCP connection; retrieved 2026-12-31: <https://developer.android.com/privacy-and-security/local-network-permission>
