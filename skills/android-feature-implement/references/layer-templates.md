@@ -664,6 +664,35 @@ The UI's `pendingWritesStream()` still shows blocked rows.
 - **After a sign-in** clear only `blockedBy` on the `NeedsSignIn` rows, so that the deadline of a
   write already sent still applies.
 
+**The network constraint.** §4's `NetworkType.CONNECTED` demands *validated internet*, so on a Wi-Fi
+without an uplink the worker would never start. LAN work asks for Wi-Fi or Ethernet instead:
+
+```kotlin
+// Own file: a JVM test that loads these values next to drainOverLan fails on the Android stubs.
+// The builder requires neither INTERNET nor VALIDATED. Without removing NOT_VPN, any active VPN
+// would hold the work back. A backend reached only through a VPN over mobile data isn't covered.
+val LAN_REQUEST: NetworkRequest = NetworkRequest.Builder()
+    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+    .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+    .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+    .build()
+
+// WorkManager 2.10.2 or later: older versions lose the NOT_VPN removal. Below API 28 the fallback
+// type applies, so there a Wi-Fi without internet can still hold the worker back.
+val LAN_CONSTRAINTS: Constraints = Constraints.Builder()
+    .setRequiredNetworkRequest(LAN_REQUEST, NetworkType.CONNECTED)
+    .build()
+```
+
+- **Every LAN request builder sets `LAN_CONSTRAINTS`**: `enqueueLanSync` is §4's `enqueueSync` with
+  only the constraints swapped, and the write path calls it too; so do §5's one-off workers and a
+  polled row's `PeriodicWorkRequestBuilder`.
+- **Limit, to raise with the user:** JobScheduler tests the constraint against the app's *default*
+  network only. While mobile data is the default beside a Wi-Fi without internet, the worker doesn't
+  start, and a foreground request may leave over mobile data; the writes stay pending and visible.
+  Covering that means binding requests to the LAN network, which this template doesn't do. Read from
+  the AOSP and WorkManager 2.12.0 sources, not tested on a device.
+
 ```kotlin
 // ViewModel: the banner's action starts the permission flow, not a retry.
 fun onRefresh() {
@@ -717,7 +746,7 @@ suspend fun resumeLanSync(
 ) {
     if (localNetwork.isMissing()) return
     repository.setLocalNetworkPermissionMissing(false)
-    enqueueSync(context)                                          // the queued writes
+    enqueueLanSync(context)                                       // the queued writes
     // What a one-off refresh missed; on failure the replica stays marked as stale.
     repository.refresh()
 }

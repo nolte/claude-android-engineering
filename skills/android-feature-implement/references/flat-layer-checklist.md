@@ -165,6 +165,8 @@ The boundaries the table leaves adjacent, resolved per `spec/android/backend-con
 - [ ] Same case: a worker checks the permission before attempt count and deadline; a write's
       deadline starts with its first attempt to send, so a never-sent write stays pending and is
       never exhausted, while a sent one's deadline keeps running without the permission
+- [ ] Same case: no LAN work (one-off, write path, polled) is constrained with
+      `NetworkType.CONNECTED`, which needs validated internet; it uses §8's `LAN_CONSTRAINTS`
 
 ## 6. Backend-requirement triggers
 
