@@ -1,8 +1,12 @@
 # Resume working copies (spec/claude/resumable-work: gitignored persistence layer)
 /.resume/
 
-# Audit reports are generated artifacts
-/.audits/
+# Audit reports are generated artifacts. The two orchestration paths stay
+# trackable: their run-scoped artifacts are committed on the feature branch and
+# removed before the merge (spec/project/issue-orchestration, issue-batch-integration).
+/.audits/*
+!/.audits/issue-orchestrate/
+!/.audits/issue-batch-integration/
 
 # MkDocs build output
 /site/
