@@ -344,10 +344,12 @@ The flow itself is stated in `SKILL.md` step 7; these are the details that make 
 - **Check immediately before each access that depends on it**, in a background worker as well as on
   a screen, behind `Build.VERSION.SDK_INT >= 37`. A platform that doesn't know the permission holds
   no grant for it and answers *denied*, so an unguarded check switches the feature off on every
-  older device. Exempt: a connection to an address the user chose through the system picker. An app
-  targeting 36 or lower keeps the implicit grant and must not gate on this permission. The
-  client-side state is owned by `spec/android/backend-contract/` §B; its code shape is
-  `android-feature-implement`'s `references/layer-templates.md` §8.
+  older device. Exempt: a connection to an address the user chose through the system picker, for
+  that connection only; how long the exemption lasts isn't documented, so never assume it for a
+  stored picker address in a later session or a worker. An app targeting 36 or lower keeps the
+  implicit grant and must not gate on this permission. The client-side state is owned by
+  `spec/android/backend-contract/` §B; its code shape is `android-feature-implement`'s
+  `references/layer-templates.md` §8.
 - **One device trial** (Android 17, one Pixel 7a, 2026-12-30): the blocked connect ended mostly in
   `SocketTimeoutException` and once in `ConnectException`, never in a `SecurityException`, under
   the client's own 8-second connect timeout. The ordinary grant also served background jobs; the

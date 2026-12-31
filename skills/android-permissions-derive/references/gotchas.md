@@ -45,13 +45,14 @@ restated in `SKILL.md`.
   (group `NEARBY_DEVICES`) gates local-address sockets, mDNS, SSDP, and `NsdManager` for apps
   targeting API 37+; the Android 16 opt-in preview never enforced it. Verify enforcement status
   at run time and prefer the `NsdManager` discovery picker where the user chooses the device.
-- **A missing `ACCESS_LOCAL_NETWORK` looks like an unreachable server.** The platform blocks the
-  traffic without naming the cause: a TCP connection typically ends in a timeout, and one
-  device trial saw no `SecurityException`. In an app targeting 37+, check the permission
-  immediately before each access that depends on it, in workers too, and only behind
-  `Build.VERSION.SDK_INT >= 37`: an older platform doesn't know the permission and answers *denied*, which would switch the feature off
-  there. The same trial reached the LAN from background jobs on the ordinary grant — an
-  observation, not a guarantee (`spec/android/permissions/` §F).
+- **A missing `ACCESS_LOCAL_NETWORK` looks like an unreachable server.** The exception doesn't name
+  the cause (only native code can ask, through `android_getnetworkblockedreason()`): a TCP
+  connection typically ends in a timeout, and one device trial saw no `SecurityException`. In an
+  app targeting 37+, check the permission immediately before each access that depends on it, in
+  workers too, and only behind `Build.VERSION.SDK_INT >= 37`: an older platform doesn't know the
+  permission and answers *denied*, which would switch the feature off there. The same trial reached
+  the LAN from background jobs on the ordinary grant — an observation, not a guarantee
+  (`spec/android/permissions/` §F).
 - **The two non-runtime notification permissions still need a runtime check.** `canUseFullScreenIntent()`
   (API 34+) and `canPostPromotedNotifications()` (API 36+) are guarded by SDK-version checks;
   the guard code lives in `android-notification-derive`'s `apply` templates, and this skill's

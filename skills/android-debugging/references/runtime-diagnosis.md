@@ -56,7 +56,7 @@ Use **targeted** dumpsys services (never a bare `dumpsys`), always `timeout`-wra
 | `DEVICE_NOT_DOZING` | Doze; `CONNECTIVITY` joins it when the job has a network constraint |
 
 - **Quick-Doze trap:** with battery saver on, an unplugged device enters quick Doze shortly after its screen turns off. The trial (one Pixel 7a, Android 17) saw quick Doze within a minute or two of screen-off. Before a test that means only "screen off", confirm the state with `dumpsys deviceidle get deep`.
-- **Late run:** a held-back job can run after the test has already changed the state back. Have the worker under test log the state it saw (permission, network, Doze); the device's state at assertion time says nothing about the run.
+- **Late run:** a held-back job can run after the test has already changed the state back. Have the worker under test log the state it saw as bounded values only (granted or not, connected or not, Doze state), never an SSID, address, or host, through the project's logging facade (`spec/android/logging/` §A/§C); the device's state at assertion time says nothing about the run.
 
 Cite the specific field (a leaked Activity count, a missing permission) as the evidence for the diagnosis.
 
@@ -65,9 +65,9 @@ Cite the specific field (a leaked Activity count, a missing permission) as the e
 - Test a deep link with the documented command: `adb shell am start -W -a android.intent.action.VIEW -d "<uri>" <pkg>` (escape `&` in the URI). `-W` reports whether it resolved and to which activity — that report is the evidence.
 - **State restoration** — simulate process death correctly: `am kill <pkg>` = system-initiated death of a backgrounded process (**state restoration expected** on relaunch); `am force-stop <pkg>` = user-initiated kill (restoration **not** expected). Using `force-stop` to test restoration is a false negative. After either command, confirm that `adb shell pidof <pkg>` prints nothing before relaunching; otherwise the test can pass without any process death. `am kill` covers background processes only, and in the trial it returned silently without killing in three of four runs, cause not established ([device trial, issue #51](https://github.com/nolte/claude-android-engineering/issues/51)). Neither command proves that background work can start a dead app.
 - **Background start** (a job starts a dead app) — needs its own recipe, on a debuggable build:
-  1. Have the activity call `finishAndRemoveTask()` after enqueuing. In the trial, Android otherwise restarted the process for the still-open activity, and the job merely ran in it.
-  2. Kill with `adb shell run-as <pkg> kill -9 <pid>`, then confirm that `adb shell pidof <pkg>` prints nothing.
-  3. After the run, read the start reason: `adb logcat -d -e "Start proc" ActivityManager:I '*:S'` prints `Start proc <pid>:<process>/<uid> for <type> <component>`. The system writes this line, so a `--pid`-scoped logcat misses it.
+  1. Have the activity call `finishAndRemoveTask()` after enqueuing, in a debug-only activity or as a temporary change reverted after the run. In the trial, Android otherwise restarted the process for the still-open activity, and the job merely ran in it.
+  2. Kill with `adb shell run-as <pkg> kill -9 <pid>`, then confirm that `adb shell pidof <pkg>` prints nothing, and run `adb logcat -c` so that no earlier start counts.
+  3. After the run, read the start reason and quote only the matching line: `adb logcat -d -e "Start proc [0-9]+:<pkg>[:/]" ActivityManager:I '*:S'` prints `Start proc <pid>:<process>/<uid> for <type> <component>`. The system writes this line, so a `--pid`-scoped logcat misses it. Keep the package in the pattern: every app that uses WorkManager has a `SystemJobService`.
 
   For a WorkManager job, only a line whose component is `SystemJobService` is evidence; `top-activity` or `next-top-activity` means the activity brought the process back. Match the component, not the type word: the trial device printed `bound-service`, while the AOSP revision the spec cites only defines `service`. An alarm or a push follows the same steps with its own receiver or service as the component; the trial covered a one-off job only.
 - For deterministic UI reproduction, disable the three animation scales (`settings put global window_animation_scale 0.0`, `transition_animation_scale 0.0`, `animator_duration_scale 0.0`).

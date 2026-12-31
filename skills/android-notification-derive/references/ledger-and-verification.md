@@ -52,6 +52,8 @@ A **`scheduled (polled)`** row (§E) states:
   up on what was missed.
 - **Server in the local network: a missing `ACCESS_LOCAL_NETWORK` is silent**
   (`spec/android/permissions/` §F). The in-app path names the missing permission.
+- **Server in the local network: a foreign network can reuse its private address for a stranger's
+  device.** TLS with server validation applies unchanged (`spec/android/security/` §C).
 
 If the event matched the interrupt gate, polling can't meet its minutes-scale claim: raise the
 conflict per `spec/android/backend-contract/` §E.
@@ -111,28 +113,52 @@ permission to its never-asked state.
 
 ### Delivery states (scheduled and pushed rows)
 
+Run each block below as one script file, not line by line: `trap … EXIT` fires when the script
+ends, so it restores the device even when an assertion fails. In an interactive shell it fires
+only when that shell closes.
+
 ```bash
+#!/usr/bin/env bash
+set -euo pipefail
+pkg="$1"
+trap 'adb shell dumpsys deviceidle unforce || true; adb shell am set-inactive "$pkg" false || true' EXIT
 adb shell dumpsys deviceidle force-idle     # enter Doze
-# … trigger the event; assert the notification is late, not lost
+# … trigger the event
 adb shell dumpsys deviceidle unforce
-adb shell am set-inactive <pkg> true        # app standby
-adb shell am set-inactive <pkg> false
+# … assert the notification is late at most, not lost
+adb shell am set-inactive "$pkg" true       # app standby
+# … trigger the event
+adb shell am set-inactive "$pkg" false
+# … assert the same again
 ```
 
 For every scheduled row on WorkManager (not `AlarmManager`), also open a maintenance window.
-Entering and leaving Doze only shows that the job is held back, not that it runs while the device stays idle:
+Entering and leaving Doze only shows that the job is held back, not that it runs while the
+device stays idle:
 
 ```bash
+#!/usr/bin/env bash
+set -euo pipefail
+trap 'adb shell dumpsys deviceidle unforce || true' EXIT
 adb shell dumpsys deviceidle force-idle deep
-adb shell dumpsys deviceidle step deep      # repeat until "Stepped to deep: IDLE_MAINTENANCE"
+# … enqueue the work; assert it is held back
+state=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  state="$(adb shell dumpsys deviceidle step deep)"
+  case "$state" in *"Stepped to deep: IDLE_MAINTENANCE"*) break ;; esac
+done
+case "$state" in
+  *"Stepped to deep: IDLE_MAINTENANCE"*) ;;
+  *) echo "no maintenance window: $state" >&2; exit 1 ;;
+esac
 # … assert the waiting job runs
-adb shell dumpsys deviceidle unforce
 ```
 
-Bound the repeats: while an alarm clock is upcoming, the step returns the device to its active or
-inactive state instead. Check a polled row through a one-off request running the same worker,
-because a periodic job waits in the window only once its interval has elapsed. The trial (one
-Pixel 7a, Android 17) covered a one-off job only; how far apart real windows are stays untested.
+The bound of ten is needed because, while an alarm clock is upcoming, the step returns the device
+to its active or inactive state instead. Check a polled row through a one-off request running the
+same worker, because a periodic job waits in the window only once its interval has elapsed. The
+trial (one Pixel 7a, Android 17) covered a one-off job only; how far apart real windows are stays
+untested.
 
 The assertion is **not lost, only late**: a pushed row recovers a missed message by state sync
 on next foreground, so the test drives the app to foreground and asserts the state is correct
