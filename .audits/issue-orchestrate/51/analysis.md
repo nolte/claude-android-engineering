@@ -127,9 +127,16 @@ none
 
 | Finding | Source | Outcome | Reproduction | Issue |
 |---|---|---|---|---|
+| C1: the check would have blocked picker connections, which need no permission | readiness review @ a91f124 | fixed directly | `permissions/en.md:106` vs `:107` | none |
+| C2: fewer than three sources per platform fact | readiness review @ a91f124 | dismissed | `adb-workflows/en.md` §References: one authoritative primary source per platform fact | none |
+| W1–W8, S1–S4, I1: scope, precision, and coverage of the new rules | readiness review @ a91f124 | fixed directly | review file:line entries; `AppStateTrackerImpl.areJobsRestricted` for W7 | none |
+| wrong inflection in `notifications-alerting/de.md` §H | readiness review @ a91f124 | fixed directly | `de.md:147` | none |
+| unused reference entries in four specs; §E SHOULD overlaps §H MUST in `notifications-alerting` | readiness review @ a91f124 | dismissed: pre-existing, no wrong statement results | review list | none |
 | `.gitignore` hid the orchestration artifact paths | precondition check | fixed directly (operator approval) | `git check-ignore -v` → `.gitignore:5:/.audits/` | none |
 
 ## Dispatch log
 
 - 2026-12-31 P0 done inline — `git check-ignore -q`: 1, 1, 0 as required
 - 2026-12-31 P1, P2, P3 done with nolte-shared:spec — en/de parity checked (headings, bullets, criteria, MUST counts equal)
+- 2026-12-31 spec-readiness-reviewer — 2 Critical, 8 Warning, 4 Suggestion, 1 Info; triaged under Findings
+- 2026-12-31 P5 done by nolte-claude-dev:claude-plugin-developer — validator 0 Critical; adb commands untested (no device)
