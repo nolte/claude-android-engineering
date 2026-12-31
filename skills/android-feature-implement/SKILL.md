@@ -154,8 +154,9 @@ Decide and record, per `references/flat-layer-checklist.md`:
   **pushed**. Rules: checklist §10; implementation: step 5.3.
   `Delivery` column ownership: `android-feature-implement` owns the decision (step 3) and
   the implementation (step 5.3) of the delivery path; `android-notification-derive` owns the
-  ledger row and records the handed-over value (`local` / `scheduled` / `pushed`) — it never
-  decides it. A pushed row without a server-side event contract is a step-4 trigger
+  ledger row and records the handed-over value (`local` / `scheduled`, or `scheduled (polled)`
+  for polling / `pushed`) — it never decides it. A pushed row without a
+  server-side event contract is a step-4 trigger
 
 Gate: confirm the design before generating code. The **four recorded decisions** — write
 strategy per write, staleness policy per cached type, input-stage split, channel plus delivery

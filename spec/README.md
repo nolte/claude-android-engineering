@@ -4,18 +4,18 @@
 
 | Topic | Slug | Title (en) | Title (de) | Status | Scope | Last updated |
 | --- | --- | --- | --- | --- | --- | --- |
-| android | adb-workflows | ADB Workflows | ADB-Workflows | draft | local | 2026-08-21 |
+| android | adb-workflows | ADB Workflows | ADB-Workflows | draft | local | 2026-12-31 |
 | android | app-architecture | App Architecture — The Flat View Layer | App-Architektur — Der flache View Layer | draft | local | 2026-08-19 |
 | android | app-design-navigation | App Design and Navigation | App-Design und Navigation | draft | local | 2026-08-19 |
-| android | backend-contract | Backend Contract and Requirement Handoff | Backend-Contract und Anforderungsübergabe | draft | local | 2026-08-19 |
+| android | backend-contract | Backend Contract and Requirement Handoff | Backend-Contract und Anforderungsübergabe | draft | local | 2026-12-31 |
 | android | barcode-scanning | QR and Barcode Scanning | QR- und Barcode-Scannen | draft | local | 2026-08-19 |
 | android | iconography | Iconography | Ikonografie | draft | local | 2026-08-19 |
 | android | localization | Localization | Lokalisierung | draft | local | 2026-08-19 |
 | android | logging | Logging | Logging | draft | local | 2026-08-21 |
 | android | long-list-scrolling | Long Lists and Continuous Scrolling | Lange Listen und stufenloses Scrollen | draft | local | 2026-08-19 |
-| android | notifications-alerting | Notifications and Alerting | Benachrichtigungen und Alerting | draft | local | 2026-08-19 |
+| android | notifications-alerting | Notifications and Alerting | Benachrichtigungen und Alerting | draft | local | 2026-12-31 |
 | android | perceived-performance | Perceived Performance — Startup and Jank | Gefühlte Performance — Start und Jank | draft | local | 2026-08-19 |
-| android | permissions | App Permissions | App-Berechtigungen | draft | local | 2026-08-19 |
+| android | permissions | App Permissions | App-Berechtigungen | draft | local | 2026-12-31 |
 | android | project-structure | Android Project Structure | Android-Projektstruktur | draft | local | 2026-08-19 |
 | android | release-readiness | Release Readiness of the Source | Release-Reife des Quellcodes | draft | local | 2026-08-21 |
 | android | screen-formats | Screen Formats | Bildschirmformate | draft | local | 2026-08-19 |

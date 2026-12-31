@@ -102,7 +102,8 @@ Respond to these (and equivalents) exactly as to their English counterparts; the
   §10 and layer-templates §5. `Delivery` column ownership:
   `android-feature-implement` owns the decision (step 3) and the implementation (step 5.3) of
   the delivery path; `android-notification-derive` owns the ledger row and records the
-  handed-over value (`local` / `scheduled` / `pushed`) — it never decides it.
+  handed-over value (`local` / `scheduled` / `pushed`; polling is `scheduled (polled)`) — it
+  never decides it.
 - `android-ux-reviewer` reviews UI read-only (REQ-14); notification-channel conformance is
   outside its Compose surface and is audited by the `audit` operation here.
 - `android-debugging` diagnoses why a notification never appeared (REQ-16). A wrong channel is
