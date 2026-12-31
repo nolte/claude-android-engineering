@@ -655,7 +655,8 @@ The UI's `pendingWritesStream()` still shows blocked rows.
 - **One failed row doesn't stop the others.** The drain knows `write.id`, so on `DomainRejection`,
   `Unauthorized`, or `ContractMismatch` it blocks that row itself and goes on with the next one. It
   returns a failure only for what concerns the whole queue: offline, timeout, server fault, or a
-  missing sign-in. §4's worker branches for the three row outcomes are then no longer needed.
+  missing sign-in. §4's worker branches for the three row outcomes stay, because the `when` is
+  exhaustive, but are never reached.
 - **Sending a blocked row again** takes an explicit user action, which clears `blockedBy` and
   `firstAttemptAt`. If `firstAttemptAt` was set, the UI first says that the write may already have
   arrived, whatever the block reason, because the backend may no longer recognise its idempotency
@@ -688,7 +689,8 @@ suspend fun drainOverLan(
     repository.setLocalNetworkPermissionMissing(false)
 
     val attemptsUsedUp = runAttemptCount >= MAX_ATTEMPTS
-    // RetryExhausted, only for rows whose firstAttemptAt is set and at least this old.
+    // RetryExhausted, only for unblocked rows whose firstAttemptAt is set and at least this old;
+    // a row that is already blocked keeps its reason.
     repository.blockSentWrites(minAge = if (attemptsUsedUp) Duration.ZERO else DEADLINE)
     // Not failure(): it would fail an appended sync, which can send the unsent rows with a fresh
     // attempt count. Without one they wait, pending and visible, for the next enqueue (the next
