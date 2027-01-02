@@ -1,3 +1,6 @@
+# Renovate raises this version with each gh-plumbing release. The change makes
+# the Settings App apply the shared settings again.
+# gh-plumbing-commons: v4.1.0
 # Repository settings as code, applied by the Probot Settings App.
 # Portfolio defaults (branch protection, labels, merge options) come from the
 # commons file; keep only repo-specific fields here.
